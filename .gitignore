@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vercel/
+scripts/_debug/
+scripts/_shots/
+__pycache__/
+*.pyc
+# originals as delivered (copies live in source/ under the names the pipeline uses)
+/1.PNG
+/2.JPEG
+/3.PNG
+/4.PNG
+/5.PNG
+/6.PNG
