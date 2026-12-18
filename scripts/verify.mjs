@@ -34,10 +34,12 @@ for (const s of sizes) {
   page.on("pageerror", (e) => errors.push(String(e)));
   const shot = (n) => page.screenshot({ path: path.join(dir, `${n}.png`) });
 
+  const t0 = Date.now();
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await sleep(1300);
   await shot("01-loader");
   await page.waitForSelector("#loader", { state: "detached", timeout: 30000 });
+  report.push({ size: s.name, loaderGoneMs: Date.now() - t0 });
   await sleep(600);
   await shot("02-seal-idle");
 
@@ -70,14 +72,12 @@ for (const s of sizes) {
   }
 
   // page 3/4 interaction
+  await page.waitForFunction(() => window.__invite.reveal, null, { timeout: 15000 });
   await goTo("p3");
   await shot("06-page3");
-  const btn = await page.$(".reveal-btn");
-  const bb = await btn.boundingBox();
-  await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
-  await sleep(900);
+  await sleep(300);
   await shot("07-ghost-hand");
-  await sleep(1200);
+  await sleep(1400);
   const oval = await (await page.$(".oval-hit")).boundingBox();
   const swipe = async (y0, y1, x0 = 0.12, x1 = 0.88) => {
     await page.mouse.move(oval.x + oval.width * x0, oval.y + oval.height * y0);
@@ -124,7 +124,7 @@ for (const s of sizes) {
     document.body.dataset.frozen = "1";
     window.__invite.gsap.globalTimeline.pause();
     document.querySelectorAll(".layer, .layer-motion").forEach((n) => (n.style.transform = "none"));
-    document.querySelectorAll(".glow, .glint, .floor-shimmer, .leaf-shadow, .seam, .pill, .countdown, .watch-again, .scroll-hint, .sparkle, .date-sheen").forEach((n) => (n.style.visibility = "hidden"));
+    document.querySelectorAll(".glow, .glint, .floor-shimmer, .leaf-shadow, .seam, .pill, .countdown, .watch-again, #scroll-cue, .hint-plate, .sparkle, .date-sheen").forEach((n) => (n.style.visibility = "hidden"));
     document.getElementById("petals").style.visibility = "hidden";
     document.getElementById("hud").style.visibility = "hidden";
   });

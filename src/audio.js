@@ -11,9 +11,9 @@ let started = false;
 
 export function initAudio(src) {
   audio = new Audio();
-  audio.src = src;
+  audio.preload = "none"; // warmAudio() starts the download once the first pages are in
   audio.loop = true;
-  audio.preload = "auto";
+  audio.src = src;
   audio.setAttribute("playsinline", "");
   audio.addEventListener("error", () => (audio = null));
   document.addEventListener("visibilitychange", () => {
@@ -21,6 +21,12 @@ export function initAudio(src) {
     if (document.hidden) audio.pause();
     else if (!muted) audio.play().catch(() => {});
   });
+}
+
+export function warmAudio() {
+  if (!audio || started) return;
+  audio.preload = "auto";
+  audio.load();
 }
 
 export function startMusic(volume) {

@@ -289,32 +289,88 @@ button {
   z-index: -1;
 }
 
-/* ---------------------------------------------------------------- page 2 scroll hint */
-.scroll-hint {
+/* ---------------------------------------------------------------- hints (seal, petals, scroll) */
+.hint-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 1.9cqw 5cqw 2.1cqw;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 251, 246, 0.86), rgba(252, 240, 233, 0.8));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border: 0.24cqw solid rgba(201, 162, 96, 0.75);
+  box-shadow:
+    0 0.8cqw 3cqw rgba(120, 50, 40, 0.16),
+    0 0 0 0.8cqw rgba(255, 248, 238, 0.28),
+    inset 0 0 0 0.22cqw rgba(255, 255, 255, 0.55);
+  color: var(--maroon);
+  font-family: var(--font-ui);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 4.6cqw;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-shadow: none;
+  overflow: hidden;
+  isolation: isolate;
+}
+.hint-plate::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% -40%;
+  width: 30%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 246, 224, 0.9) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-18deg);
+  animation: shimmer 4.4s ease-in-out infinite;
+  z-index: -1;
+}
+.hint-plate .orn {
+  font-style: normal;
+  font-size: 0.7em;
+  color: #c39a5c;
+}
+.reveal-label {
   position: absolute;
   left: 50%;
-  top: 92.6%;
-  translate: -50% 0;
+  top: 82%;
+  margin: 0;
+  translate: -50% -50%;
+  z-index: 30;
+  pointer-events: none;
+  font-size: 4.3cqw;
+}
+#p3.cover-pending .base {
+  visibility: hidden;
+}
+#scroll-cue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + min(4vh, 34px));
+  transform: translateX(-50%);
+  width: var(--stage-w);
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6cqw;
-  color: #a98450;
-  font-family: var(--font-caps);
-  font-size: 2.6cqw;
-  letter-spacing: 0.5em;
-  text-indent: 0.5em;
-  text-transform: uppercase;
+  gap: 1cqw;
+  z-index: 85;
   pointer-events: none;
-  z-index: 30;
   opacity: 0;
-  text-shadow: 0 0 1.4cqw rgba(255, 250, 240, 0.9);
 }
-.scroll-hint svg {
-  width: 5cqw;
-  height: 3cqw;
-  animation: bob 1.8s ease-in-out infinite;
+#scroll-cue .hint-plate {
+  font-size: 3.9cqw;
+  padding: 1.5cqw 4.4cqw 1.7cqw;
+  letter-spacing: 0.12em;
+}
+#scroll-cue svg {
+  width: 5.4cqw;
+  height: 3.2cqw;
   overflow: visible;
+  filter: drop-shadow(0 0 1cqw rgba(255, 250, 240, 0.95));
+  animation: bob 1.8s ease-in-out infinite;
 }
 @keyframes bob {
   0%,
@@ -322,7 +378,7 @@ button {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(1cqw);
+    transform: translateY(1.1cqw);
   }
 }
 
@@ -348,9 +404,6 @@ button {
 }
 .oval-hit.armed:active {
   cursor: grabbing;
-}
-.reveal-btn {
-  top: 82%;
 }
 .ghost-hand {
   position: absolute;
@@ -643,13 +696,13 @@ button {
     0 0 6cqw rgba(255, 244, 232, 0.6);
   pointer-events: none;
 }
-.seal-hint span {
-  display: inline-block;
+.seal-hint > .hint-plate {
+  font-size: 5.2cqw;
   animation: breathe 3.2s ease-in-out infinite alternate;
 }
 @keyframes breathe {
   from {
-    opacity: 0.55;
+    opacity: 0.8;
     transform: scale(0.985);
   }
   to {
@@ -742,8 +795,8 @@ button {
 }
 .loader-mono.draw text {
   animation:
-    draw 2.4s cubic-bezier(0.55, 0.1, 0.3, 1) forwards,
-    fillin 1.2s ease 2.4s forwards;
+    draw 1.1s cubic-bezier(0.55, 0.1, 0.3, 1) forwards,
+    fillin 0.5s ease 0.9s forwards;
 }
 @keyframes draw {
   to {
@@ -773,8 +826,9 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .pill::after,
   .seal-ring::before,
-  .seal-hint span,
-  .scroll-hint svg {
+  .seal-hint > .hint-plate,
+  .hint-plate::after,
+  #scroll-cue svg {
     animation: none;
   }
   .loader-mono.draw text {

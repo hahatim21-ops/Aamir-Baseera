@@ -5,7 +5,7 @@ import Lenis from "lenis";
 import data from "./layers.json";
 import { CONFIG } from "./config.js";
 import { asset, el, loadImage, reducedMotion, vibrate } from "./util.js";
-import { initAudio, startMusic, setMuted, isMuted } from "./audio.js";
+import { initAudio, warmAudio, startMusic, setMuted, isMuted } from "./audio.js";
 import { Petals } from "./petals.js";
 import { buildScenery, watchPages, updateParallax } from "./scenery.js";
 import { Opening } from "./opening.js";
@@ -36,47 +36,46 @@ const loader = document.getElementById("loader");
 const mono = loader.querySelector(".loader-mono");
 const line = loader.querySelector(".loader-line i");
 mono.querySelector("text").textContent = CONFIG.monogram;
-const fontsReady = Promise.race([document.fonts ? document.fonts.load('74px "Cinzel"') : Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]);
+const fontsReady = Promise.race([document.fonts ? document.fonts.load('74px "Cinzel"') : Promise.resolve(), new Promise((r) => setTimeout(r, 400))]);
 const drawDone = fontsReady.then(() => {
   mono.classList.add("draw");
-  return new Promise((r) => setTimeout(r, reduce ? 700 : 3650));
+  return new Promise((r) => setTimeout(r, reduce ? 400 : 1100));
 });
 
-const urls = new Set([
-  "img/pages/01-seal.webp",
-  "img/pages/01-seal-soft.webp",
-  "img/pages/02-invite.webp",
-  `img/pages/${data.pages.p3.cover}.webp`,
-  "img/pages/04-date.webp",
-  "img/pages/05-reception.webp",
-  "img/pages/06-regards.webp",
-  "img/fx/leaf-shadow.webp",
-  "img/fx/date-mask.webp",
-]);
+// Only the seal scene blocks the loader. Page 2 (and its layers + petals) loads while the
+// guest looks at the seal; the opening waits for it only if they tap before it is ready.
+// Everything further down loads after that, in the background.
+const critical = new Set(["img/pages/01-seal.webp", "img/pages/01-seal-soft.webp", "img/fx/bg-01.webp"]);
+const second = new Set(["img/pages/02-invite.webp", "img/fx/bg-02.webp"]);
+for (const L of data.pages.p2.layers) second.add(`img/layers/${L.src}`);
+for (const s of data.sprites) second.add(`img/sprites/${s.src}`);
+const later = new Set([`img/pages/${data.pages.p3.cover}.webp`, "img/pages/04-date.webp", "img/pages/05-reception.webp", "img/pages/06-regards.webp", "img/fx/leaf-shadow.webp", "img/fx/date-mask.webp"]);
 for (const [pid, p] of Object.entries(data.pages)) {
-  if (pid === "seal") continue;
+  if (pid === "seal" || pid === "p2") continue;
   for (const L of p.layers) {
-    urls.add(`img/layers/${L.src}`);
-    if (L.srcCover) urls.add(`img/layers/${L.srcCover}`);
+    later.add(`img/layers/${L.src}`);
+    if (L.srcCover) later.add(`img/layers/${L.srcCover}`);
   }
-  if (p.bg) urls.add(`img/fx/${p.bg}`);
-  if (p.coverBg) urls.add(`img/fx/${p.coverBg}`);
+  if (p.bg) later.add(`img/fx/${p.bg}`);
+  if (p.coverBg) later.add(`img/fx/${p.coverBg}`);
 }
-urls.add("img/fx/bg-01.webp");
-for (const s of data.sprites) urls.add(`img/sprites/${s.src}`);
 
 const images = new Map();
 let loaded = 0;
-const total = urls.size;
+const total = critical.size;
+const fetchImg = (u) => loadImage(asset(u)).then((img) => (images.set(u, img), img));
 const preload = Promise.all(
-  [...urls].map((u) =>
-    loadImage(asset(u)).then((img) => {
-      images.set(u, img);
+  [...critical].map((u) =>
+    fetchImg(u).then(() => {
       loaded++;
       line.style.transform = `scaleX(${loaded / total})`;
     }),
   ),
 );
+const page2Ready = Promise.all([...second].map(fetchImg));
+page2Ready.then(() => warmAudio());
+const coverReady = page2Ready.then(() => fetchImg(`img/pages/${data.pages.p3.cover}.webp`));
+coverReady.then(() => Promise.all([...later].filter((u) => !images.has(u)).map(fetchImg)));
 
 // ---------------------------------------------------------------- side background
 const sb = [...document.querySelectorAll("#sidebg .sb")];
@@ -130,9 +129,8 @@ function pageBg(id) {
 }
 
 function buildPage2() {
-  const inner = document.querySelector("#p2 .page-inner");
-  scrollHint = el("div", "scroll-hint", inner, { "aria-hidden": "true" });
-  scrollHint.innerHTML = '<span>Scroll</span><svg viewBox="0 0 20 12"><path d="M1 1l9 9 9-9" fill="none" stroke="#b8925a" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  // fixed to the bottom of the screen so it is always seen, hidden after the first scroll
+  scrollHint = document.getElementById("scroll-cue");
 }
 
 function buildPage5() {
@@ -210,30 +208,41 @@ async function boot() {
   buildPage5();
   buildPage6();
 
-  const sprites = data.sprites.map((s) => images.get(`img/sprites/${s.src}`));
-  petals = new Petals(document.getElementById("petals"), sprites);
+  page2Ready.then(() => {
+    const sprites = data.sprites.map((s) => images.get(`img/sprites/${s.src}`));
+    petals = new Petals(document.getElementById("petals"), sprites);
+    window.__invite.petals = petals;
+  });
 
-  reveal = new Reveal({
-    page: document.getElementById("p3"),
-    data: data.pages.p3,
-    coverImg: images.get(`img/pages/${data.pages.p3.cover}.webp`),
-    petals,
-    onRevealed: () => setSideBg(data.pages.p3.bg),
+  // test / debugging hook
+  window.__invite = { opening, reveal: null, lenis, petals, gsap };
+  coverReady.then((coverImg) => {
+    reveal = new Reveal({
+      page: document.getElementById("p3"),
+      data: data.pages.p3,
+      coverImg,
+      petals,
+      onRevealed: () => setSideBg(data.pages.p3.bg),
+    });
+    document.getElementById("p3").classList.remove("cover-pending");
+    window.__invite.reveal = reveal;
   });
 
   opening = new Opening({
     seal: data.pages.seal.seal,
     onStart: onOpeningStart,
     onDone: onOpeningDone,
+    ready: page2Ready,
     sideBg: (id) => setSideBg(pageBg(id)),
   });
   opening.idle();
+  window.__invite.opening = opening;
   watchPages((id) => setSideBg(pageBg(id)));
 
   await drawDone;
   gsap.to(loader, {
     opacity: 0,
-    duration: 0.8,
+    duration: 0.6,
     ease: "sine.inOut",
     onComplete: () => {
       loader.remove();
@@ -241,8 +250,6 @@ async function boot() {
     },
   });
 
-  // test / debugging hook
-  window.__invite = { opening, reveal, lenis, petals, gsap };
 }
 
 boot();

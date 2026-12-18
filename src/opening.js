@@ -37,7 +37,10 @@ function buildRosette() {
 }
 
 export class Opening {
-  constructor({ seal, onStart, onDone, sideBg }) {
+  constructor({ seal, onStart, onDone, sideBg, ready }) {
+    this.ready = ready || Promise.resolve();
+    this.isReady = false;
+    this.ready.then(() => (this.isReady = true));
     this.seal = seal; // {cx, cy, d} in % of the seal page
     this.onStart = onStart;
     this.onDone = onDone;
@@ -99,6 +102,16 @@ export class Opening {
     if (this.autoCall) this.autoCall.kill();
     vibrate(30);
     this.onStart && this.onStart();
+    if (!this.isReady) {
+      // tapped before page 2 finished loading: hold the seal pressed until it has
+      gsap.to(this.copy, { scale: 0.96, duration: 0.25, ease: "power2.out" });
+      this.ready.then(() => this.run());
+      return;
+    }
+    this.run();
+  }
+
+  run() {
 
     if (reducedMotion()) {
       gsap.to([this.overlay, this.fx], { opacity: 0, duration: 1, ease: "sine.inOut", onComplete: () => this.finish() });

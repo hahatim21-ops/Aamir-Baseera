@@ -59,10 +59,9 @@ export class Reveal {
     this.oval = el("div", "oval-hit", this.inner, { "aria-hidden": "true" });
     placeBox(this.oval, { l: o.cx - o.rx, t: o.cy - o.ry, w: o.rx * 2, h: o.ry * 2 });
 
-    this.btn = el("button", "pill reveal-btn", this.inner, { type: "button" });
-    this.btn.innerHTML = '<span aria-hidden="true">✿</span> Move the petals to reveal the date';
-    this.btn.setAttribute("aria-label", "Move the petals to reveal the date");
-    this.btn.addEventListener("click", () => this.arm());
+    // instruction only (not a button): the oval is live straight away
+    this.label = el("p", "hint-plate reveal-label", this.inner);
+    this.label.innerHTML = '<span class="orn" aria-hidden="true">✿</span><span>Move the petals to reveal the date</span>';
 
     this.hand = el("div", "ghost-hand", this.inner, { "aria-hidden": "true" });
     this.hand.innerHTML = '<span class="dot"></span>' + HAND_SVG;
@@ -87,24 +86,37 @@ export class Reveal {
 
     this.coverVariants = [...page.querySelectorAll(".cover-variant")];
     this.bindPointer();
+    this.arm();
+    // the ghost hand shows the gesture when the page first comes into view (and once more if untouched)
+    this.touched = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting) || this.revealed || this.touched) return;
+        io.disconnect();
+        gsap.delayedCall(0.5, () => !this.touched && !this.revealed && this.ghostHint());
+        gsap.delayedCall(7, () => !this.touched && !this.revealed && this.ghostHint());
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(this.oval);
   }
 
   // ---------------------------------------------------------------- arm + hint
   arm() {
     if (this.armed || this.revealed) return;
     this.armed = true;
-    this.btn.disabled = true;
-    gsap.to(this.btn, { opacity: 0, scale: 0.94, duration: 0.45, ease: "power2.out", onComplete: () => (this.btn.style.visibility = "hidden") });
-    if (reducedMotion()) {
-      this.finish(true);
-      return;
-    }
     this.oval.classList.add("armed");
-    this.ghostHint();
     this.timer = setInterval(() => this.checkProgress(), 200);
   }
 
+  hideLabel() {
+    if (this.labelHidden) return;
+    this.labelHidden = true;
+    gsap.to(this.label, { opacity: 0, y: "1.5cqw", duration: 0.6, ease: "power2.out", onComplete: () => (this.label.style.visibility = "hidden") });
+  }
+
   ghostHint() {
+    if (this.handTl && this.handTl.isActive()) return;
     const W = this.page.clientWidth;
     const H = this.page.clientHeight;
     const o = this.data.oval;
@@ -142,6 +154,12 @@ export class Reveal {
     const down = (e) => {
       if (!this.armed || this.revealed) return;
       e.preventDefault();
+      this.touched = true;
+      this.hideLabel();
+      if (reducedMotion()) {
+        this.finish(true);
+        return;
+      }
       this.oval.setPointerCapture?.(e.pointerId);
       if (this.handTl && this.handTl.isActive()) {
         this.handTl.progress(1);
@@ -243,6 +261,7 @@ export class Reveal {
   autoFinish() {
     if (this.revealed) return;
     this.revealed = true;
+    this.hideLabel();
     clearInterval(this.timer);
     this.oval.classList.remove("armed");
     const g = { u: 0 };
